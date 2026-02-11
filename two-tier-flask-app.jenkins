@@ -1,0 +1,44 @@
+node('sonar-agent') {
+
+    def scannerHome
+
+    stage('Checkout Code') {
+        git branch: 'master',
+            url: 'https://github.com/webashishvishwakarma/two-tier-flask-app.git'
+    }
+
+    stage('Install Dependencies') {
+        sh '''
+        python3 -m venv venv
+        ./venv/bin/pip install --upgrade pip
+        ./venv/bin/pip install -r requirements.txt
+        '''
+    }
+
+    stage('Prepare Sonar Scanner') {
+        scannerHome = tool 'SonarScanner'
+    }
+
+    stage('SonarQube Analysis') {
+        withSonarQubeEnv('MySonarServer') {
+            withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                sh """
+                ${scannerHome}/bin/sonar-scanner \
+                -Dsonar.projectKey=two-tier-flask-app \
+                -Dsonar.sources=. \
+                -Dsonar.login=$SONAR_TOKEN
+                """
+            }
+        }
+    }
+
+    stage('Quality Gate') {
+        timeout(time: 2, unit: 'MINUTES') {
+            waitForQualityGate abortPipeline: true
+        }
+    }
+
+    stage('Success') {
+        echo "Pipeline Completed Successfully "
+    }
+}
